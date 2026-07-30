@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Decision Spin Wheel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;0,9..144,900;1,9..144,600&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --butter:#FFEDAB;
+    --butter-deep:#F5DD85;
+    --cherry:#75070C;
+    --cherry-bright:#9C0F16;
+    --olive:#4F6815;
+    --olive-deep:#3A4E10;
+    --oat:#F0E6DA;
+    --oat-deep:#E7D9C8;
+    --cream:#FFFBF3;
+    --ink:#2B1710;
+    --ink-soft:#6b5c52;
+    --radius-lg:22px;
+    --radius-md:14px;
+    --shadow-soft: 0 18px 40px -18px rgba(43,23,16,0.35);
+  }
+
+  *{ box-sizing:border-box; }
+
+  html,body{
+    margin:0;
+    min-height:100%;
+    background:var(--oat);
+    color:var(--ink);
+    font-family:'DM Sans', sans-serif;
+  }
+
+  body{
+    padding:48px 20px 64px;
+    display:flex;
+    justify-content:center;
+  }
+
+  .page{
+    width:100%;
+    max-width:1080px;
+  }
+
+  .eyebrow{
+    font-size:12px;
+    font-weight:700;
+    letter-spacing:0.22em;
+    text-transform:uppercase;
+    color:var(--cherry);
+    margin:0 0 10px;
+    display:flex;
+    align-items:center;
+    gap:10px;
+  }
+
+  .eyebrow::before{
+    content:"";
+    width:22px;
+    height:2px;
+    background:var(--cherry);
+    display:inline-block;
+    border-radius:2px;
+  }
+
+  h1{
+    font-family:'Fraunces', serif;
+    font-weight:900;
+    font-size:clamp(36px, 5.4vw, 58px);
+    line-height:1.02;
+    letter-spacing:-0.01em;
+    margin:0 0 14px;
+    color:var(--ink);
+  }
+
+  h1 em{
+    font-style:italic;
+    color:var(--cherry);
+    font-weight:600;
+  }
+
+  .subtitle{
+    font-size:16px;
+    line-height:1.55;
+    color:var(--ink-soft);
+    max-width:520px;
+    margin:0 0 40px;
+  }
+
+  .layout{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) minmax(320px, 420px);
+    gap:34px;
+    align-items:start;
+  }
+
+  @media (max-width:860px){
+    .layout{ grid-template-columns:1fr; }
+  }
+
+  /* ---------- Wheel panel ---------- */
+
+  .wheel-panel{
+    background:var(--cream);
+    border-radius:var(--radius-lg);
+    padding:36px 28px 32px;
+    box-shadow:var(--shadow-soft);
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    position:relative;
+  }
+
+  .wheel-stage{
+    position:relative;
+    width:100%;
+    max-width:420px;
+    aspect-ratio:1/1;
+    margin:6px auto 30px;
+  }
+
+  .pointer{
+    position:absolute;
+    top:-8px;
+    left:50%;
+    transform:translateX(-50%);
+    width:34px;
+    height:44px;
+    z-index:5;
+    filter:drop-shadow(0 6px 8px rgba(43,23,16,0.28));
+  }
+
+  #wheelCanvas{
+    width:100%;
+    height:100%;
+    display:block;
+    border-radius:50%;
+    transform:rotate(0deg);
+    will-change:transform;
+  }
+
+  .hub-ring{
+    position:absolute;
+    top:50%;
+    left:50%;
+    width:15%;
+    height:15%;
+    transform:translate(-50%,-50%);
+    border-radius:50%;
+    border:3px solid var(--cream);
+    box-shadow:0 4px 14px rgba(43,23,16,0.3);
+    z-index:4;
+    pointer-events:none;
+  }
+
+  .spin-btn{
+    appearance:none;
+    border:none;
+    cursor:pointer;
+    background:var(--cherry);
+    color:var(--cream);
+    font-family:'DM Sans', sans-serif;
+    font-weight:700;
+    font-size:16px;
+    letter-spacing:0.01em;
+    padding:16px 44px;
+    border-radius:100px;
+    box-shadow:0 12px 24px -10px rgba(117,7,12,0.55);
+    transition:transform .15s ease, box-shadow .15s ease, background .15s ease;
+  }
+
+  .spin-btn:hover:not(:disabled){
+    background:var(--cherry-bright);
+    transform:translateY(-2px);
+    box-shadow:0 16px 28px -10px rgba(117,7,12,0.6);
+  }
+
+  .spin-btn:active:not(:disabled){
+    transform:translateY(0px) scale(0.98);
+  }
+
+  .spin-btn:disabled{
+    background:#d8c9b8;
+    color:#a99781;
+    cursor:not-allowed;
+    box-shadow:none;
+  }
+
+  .hint{
+    margin-top:12px;
+    font-size:13px;
+    color:var(--ink-soft);
+    min-height:18px;
+    text-align:center;
+  }
+
+  /* ---------- Options panel ---------- */
+
+  .options-panel{
+    background:var(--olive);
+    border-radius:var(--radius-lg);
+    padding:30px 26px 26px;
+    color:var(--oat);
+    box-shadow:var(--shadow-soft);
+  }
+
+  .options-panel h2{
+    font-family:'Fraunces', serif;
+    font-weight:700;
+    font-size:22px;
+    margin:0 0 4px;
+    color:var(--butter);
+  }
+
+  .options-count{
+    font-size:13px;
+    color:var(--oat-deep);
+    margin:0 0 18px;
+    letter-spacing:0.02em;
+  }
+
+  .add-row{
+    display:flex;
+    gap:8px;
+    margin-bottom:18px;
+  }
+
+  .add-row input{
+    flex:1;
+    min-width:0;
+    background:rgba(255,255,255,0.08);
+    border:1.5px solid rgba(255,237,171,0.35);
+    color:var(--oat);
+    font-family:'DM Sans', sans-serif;
+    font-size:15px;
+    padding:12px 14px;
+    border-radius:10px;
+    outline:none;
+    transition:border-color .15s ease, background .15s ease;
+  }
+
+  .add-row input::placeholder{
+    color:rgba(240,230,218,0.55);
+  }
+
+  .add-row input:focus{
+    border-color:var(--butter);
+    background:rgba(255,255,255,0.13);
+  }
+
+  .add-row button{
+    appearance:none;
+    border:none;
+    cursor:pointer;
+    background:var(--butter);
+    color:var(--cherry);
+    font-weight:700;
+    font-size:15px;
+    padding:0 20px;
+    border-radius:10px;
+    transition:background .15s ease, transform .15s ease;
+  }
+
+  .add-row button:hover{
+    background:#fff2c0;
+    transform:translateY(-1px);
+  }
+
+  .add-row button:disabled{
+    background:rgba(255,237,171,0.35);
+    color:rgba(117,7,12,0.4);
+    cursor:not-allowed;
+    transform:none;
+  }
+
+  .option-list{
+    list-style:none;
+    margin:0 0 20px;
+    padding:0;
+    display:flex;
+    flex-direction:column;
+    gap:8px;
+    max-height:320px;
+    overflow-y:auto;
+  }
+
+  .option-list::-webkit-scrollbar{ width:6px; }
+  .option-list::-webkit-scrollbar-thumb{ background:rgba(255,237,171,0.3); border-radius:6px; }
+
+  .option-item{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    background:rgba(255,255,255,0.07);
+    border-radius:10px;
+    padding:10px 8px 10px 14px;
+  }
+
+  .option-swatch{
+    width:10px;
+    height:10px;
+    border-radius:50%;
+    flex-shrink:0;
+  }
+
+  .option-item span{
+    flex:1;
+    font-size:14.5px;
+    word-break:break-word;
+  }
+
+  .option-item button{
+    appearance:none;
+    border:none;
+    background:transparent;
+    color:rgba(240,230,218,0.65);
+    cursor:pointer;
+    font-size:16px;
+    line-height:1;
+    padding:4px 6px;
+    border-radius:6px;
+    transition:color .15s ease, background .15s ease;
+  }
+
+  .option-item button:hover{
+    color:var(--butter);
+    background:rgba(255,255,255,0.1);
+  }
+
+  .empty-note{
+    font-size:13.5px;
+    color:rgba(240,230,218,0.6);
+    padding:10px 2px 16px;
+  }
+
+  .panel-footer{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding-top:14px;
+    border-top:1px solid rgba(255,237,171,0.2);
+  }
+
+  .clear-link{
+    appearance:none;
+    background:none;
+    border:none;
+    color:rgba(240,230,218,0.7);
+    font-size:13px;
+    font-weight:600;
+    cursor:pointer;
+    text-decoration:underline;
+    text-underline-offset:3px;
+    padding:4px 0;
+  }
+
+  .clear-link:hover{ color:var(--butter); }
+
+  .limit-note{
+    font-size:12px;
+    color:rgba(240,230,218,0.55);
+  }
+
+  /* ---------- Result modal ---------- */
+
+  .modal-overlay{
+    position:fixed;
+    inset:0;
+    background:rgba(43,23,16,0.55);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+    z-index:50;
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .25s ease;
+  }
+
+  .modal-overlay.visible{
+    opacity:1;
+    pointer-events:auto;
+  }
+
+  .modal-card{
+    background:var(--cream);
+    border-radius:var(--radius-lg);
+    padding:40px 34px 32px;
+    max-width:400px;
+    width:100%;
+    text-align:center;
+    box-shadow:0 30px 60px -20px rgba(43,23,16,0.5);
+    transform:translateY(14px) scale(0.97);
+    transition:transform .3s cubic-bezier(0.2,0.8,0.2,1);
+  }
+
+  .modal-overlay.visible .modal-card{
+    transform:translateY(0) scale(1);
+  }
+
+  .modal-eyebrow{
+    font-size:12px;
+    font-weight:700;
+    letter-spacing:0.2em;
+    text-transform:uppercase;
+    color:var(--olive);
+    margin:0 0 14px;
+  }
+
+  .modal-result{
+    font-family:'Fraunces', serif;
+    font-weight:800;
+    font-size:clamp(28px,6vw,38px);
+    color:var(--cherry);
+    margin:0 0 26px;
+    word-break:break-word;
+    line-height:1.15;
+  }
+
+  .modal-actions{
+    display:flex;
+    gap:10px;
+    justify-content:center;
+    flex-wrap:wrap;
+  }
+
+  .modal-actions button{
+    appearance:none;
+    border:none;
+    cursor:pointer;
+    font-family:'DM Sans', sans-serif;
+    font-weight:700;
+    font-size:14.5px;
+    padding:13px 22px;
+    border-radius:100px;
+    transition:transform .15s ease, background .15s ease;
+  }
+
+  .btn-primary{
+    background:var(--cherry);
+    color:var(--cream);
+  }
+  .btn-primary:hover{ background:var(--cherry-bright); transform:translateY(-2px); }
+
+  .btn-ghost{
+    background:transparent;
+    color:var(--ink-soft);
+    border:1.5px solid var(--oat-deep) !important;
+  }
+  .btn-ghost:hover{ color:var(--ink); border-color:var(--ink-soft) !important; }
+
+  .visually-hidden{
+    position:absolute;
+    width:1px;height:1px;
+    overflow:hidden;
+    clip:rect(0,0,0,0);
+    white-space:nowrap;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    #wheelCanvas{ transition-duration: .6s !important; }
+    .modal-overlay, .modal-card{ transition-duration:.01s !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+  <p class="eyebrow">Make up your mind</p>
+  <h1>Decision <em>Spin</em> Wheel</h1>
+  <p class="subtitle">Torn between options? Add everything you're weighing, give it a spin, and let chance make the call — fair, fast, and final.</p>
+
+  <div class="layout">
+
+    <!-- Wheel -->
+    <section class="wheel-panel" aria-label="Spin wheel">
+      <div class="wheel-stage">
+        <svg class="pointer" viewBox="0 0 34 44" aria-hidden="true">
+          <path d="M17 44 L1 12 A17 17 0 1 1 33 12 Z" fill="#75070C"/>
+          <circle cx="17" cy="13" r="5.5" fill="#FFEDAB"/>
+        </svg>
+        <canvas id="wheelCanvas" width="840" height="840" role="img" aria-label="Spinning decision wheel"></canvas>
+        <div class="hub-ring" aria-hidden="true"></div>
+      </div>
+      <button class="spin-btn" id="spinBtn">Spin the wheel</button>
+      <p class="hint" id="hint"></p>
+    </section>
+
+    <!-- Options -->
+    <section class="options-panel" aria-label="Wheel options">
+      <h2>Your options</h2>
+      <p class="options-count" id="optionsCount">0 options</p>
+
+      <div class="add-row">
+        <label for="optionInput" class="visually-hidden">Add an option</label>
+        <input type="text" id="optionInput" placeholder="Add an option…" maxlength="40" autocomplete="off">
+        <button id="addBtn" type="button">Add</button>
+      </div>
+
+      <ul class="option-list" id="optionList" aria-live="polite"></ul>
+
+      <div class="panel-footer">
+        <button class="clear-link" id="clearBtn" type="button">Clear all</button>
+        <span class="limit-note">Up to 12 options</span>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<!-- Result modal -->
+<div class="modal-overlay" id="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="modalResult">
+  <div class="modal-card">
+    <p class="modal-eyebrow">It's decided</p>
+    <p class="modal-result" id="modalResult"></p>
+    <div class="modal-actions">
+      <button class="btn-primary" id="spinAgainBtn">Spin again</button>
+      <button class="btn-ghost" id="closeModalBtn">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var PALETTE = ["#75070C","#FFEDAB","#4F6815","#F0E6DA","#9C0F16","#3A4E10","#F5DD85","#E7D9C8"];
+  var CREAM = "#FFFBF3";
+  var INK = "#2B1710";
+
+  var STORAGE_KEY_NONE = true; // in-memory only, no browser storage used
+
+  var canvas = document.getElementById('wheelCanvas');
+  var ctx = canvas.getContext('2d');
+  var spinBtn = document.getElementById('spinBtn');
+  var hint = document.getElementById('hint');
+  var optionInput = document.getElementById('optionInput');
+  var addBtn = document.getElementById('addBtn');
+  var optionList = document.getElementById('optionList');
+  var optionsCount = document.getElementById('optionsCount');
+  var clearBtn = document.getElementById('clearBtn');
+
+  var modalOverlay = document.getElementById('modalOverlay');
+  var modalResult = document.getElementById('modalResult');
+  var spinAgainBtn = document.getElementById('spinAgainBtn');
+  var closeModalBtn = document.getElementById('closeModalBtn');
+
+  var MAX_OPTIONS = 12;
+  var options = ["Pizza", "Tacos", "Sushi", "Burgers", "Ramen"];
+  var currentRotation = 0;
+  var isSpinning = false;
+
+  function luminance(hex){
+    var r = parseInt(hex.substr(1,2),16)/255;
+    var g = parseInt(hex.substr(3,2),16)/255;
+    var b = parseInt(hex.substr(5,2),16)/255;
+    var lin = [r,g,b].map(function(c){
+      return c <= 0.03928 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4);
+    });
+    return 0.2126*lin[0] + 0.7152*lin[1] + 0.0722*lin[2];
+  }
+
+  function textColorFor(hex){
+    return luminance(hex) > 0.5 ? INK : CREAM;
+  }
+
+  function drawWheel(){
+    var n = options.length;
+    var size = canvas.width;
+    var cx = size/2, cy = size/2;
+    var radius = size/2 - 6;
+
+    ctx.clearRect(0,0,size,size);
+
+    if(n === 0){
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI*2);
+      ctx.fillStyle = "#F0E6DA";
+      ctx.fill();
+      ctx.font = "600 26px 'DM Sans', sans-serif";
+      ctx.fillStyle = "#a99781";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("Add options to begin", cx, cy);
+      drawHub(cx, cy, radius);
+      return;
+    }
+
+    var segAngle = (Math.PI*2) / n;
+    var startAngle = -Math.PI/2; // top
+
+    for(var i=0; i<n; i++){
+      var a0 = startAngle + i*segAngle;
+      var a1 = a0 + segAngle;
+      var color = PALETTE[i % PALETTE.length];
+
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, radius, a0, a1);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx,cy);
+      ctx.lineTo(cx + radius*Math.cos(a0), cy + radius*Math.sin(a0));
+      ctx.strokeStyle = "rgba(255,251,243,0.35)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+
+      // Label
+      var mid = a0 + segAngle/2;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(mid);
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = textColorFor(color);
+
+      var fontSize = n <= 6 ? 30 : (n <= 9 ? 24 : 20);
+      ctx.font = "700 " + fontSize + "px 'Fraunces', serif";
+
+      var label = options[i];
+      var maxWidth = radius * 0.72;
+      while(ctx.measureText(label).width > maxWidth && label.length > 3){
+        label = label.slice(0, -2);
+      }
+      if(label !== options[i]) label = label.trim() + "…";
+
+      ctx.fillText(label, radius - 22, 0);
+      ctx.restore();
+    }
+
+    // outer ring
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI*2);
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = CREAM;
+    ctx.stroke();
+
+    drawHub(cx, cy, radius);
+  }
+
+  function drawHub(cx, cy, radius){
+    var hubR = radius * 0.155;
+    var quads = ["#FFEDAB", "#75070C", "#F0E6DA", "#4F6815"];
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, hubR, 0, Math.PI*2);
+    ctx.clip();
+    for(var q=0; q<4; q++){
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, hubR, (Math.PI/2)*q, (Math.PI/2)*(q+1));
+      ctx.closePath();
+      ctx.fillStyle = quads[q];
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.beginPath();
+    ctx.arc(cx, cy, hubR, 0, Math.PI*2);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = CREAM;
+    ctx.stroke();
+  }
+
+  function renderOptionList(){
+    optionList.innerHTML = "";
+    optionsCount.textContent = options.length + (options.length === 1 ? " option" : " options");
+
+    if(options.length === 0){
+      var empty = document.createElement('p');
+      empty.className = "empty-note";
+      empty.textContent = "No options yet — add at least two to spin.";
+      optionList.appendChild(empty);
+      return;
+    }
+
+    options.forEach(function(opt, idx){
+      var li = document.createElement('li');
+      li.className = "option-item";
+
+      var swatch = document.createElement('span');
+      swatch.className = "option-swatch";
+      swatch.style.background = PALETTE[idx % PALETTE.length];
+
+      var text = document.createElement('span');
+      text.textContent = opt;
+
+      var removeBtn = document.createElement('button');
+      removeBtn.type = "button";
+      removeBtn.setAttribute('aria-label', 'Remove ' + opt);
+      removeBtn.textContent = "✕";
+      removeBtn.addEventListener('click', function(){
+        if(isSpinning) return;
+        options.splice(idx, 1);
+        resetRotation();
+        renderOptionList();
+        drawWheel();
+        updateSpinAvailability();
+      });
+
+      li.appendChild(swatch);
+      li.appendChild(text);
+      li.appendChild(removeBtn);
+      optionList.appendChild(li);
+    });
+  }
+
+  function updateSpinAvailability(){
+    var canSpin = options.length >= 2 && !isSpinning;
+    spinBtn.disabled = !canSpin;
+    addBtn.disabled = options.length >= MAX_OPTIONS;
+    optionInput.disabled = options.length >= MAX_OPTIONS;
+
+    if(options.length >= MAX_OPTIONS){
+      hint.textContent = "Maximum of " + MAX_OPTIONS + " options reached.";
+    } else if(options.length < 2){
+      hint.textContent = "Add at least two options to spin.";
+    } else {
+      hint.textContent = "";
+    }
+  }
+
+  function resetRotation(){
+    canvas.style.transition = "none";
+    canvas.style.transform = "rotate(0deg)";
+    currentRotation = 0;
+    // force reflow so next transition applies cleanly
+    void canvas.offsetHeight;
+  }
+
+  function addOption(){
+    var val = optionInput.value.trim();
+    if(!val || options.length >= MAX_OPTIONS) return;
+    options.push(val);
+    optionInput.value = "";
+    resetRotation();
+    renderOptionList();
+    drawWheel();
+    updateSpinAvailability();
+    optionInput.focus();
+  }
+
+  addBtn.addEventListener('click', addOption);
+  optionInput.addEventListener('keydown', function(e){
+    if(e.key === 'Enter'){
+      e.preventDefault();
+      addOption();
+    }
+  });
+
+  clearBtn.addEventListener('click', function(){
+    if(isSpinning) return;
+    options = [];
+    resetRotation();
+    renderOptionList();
+    drawWheel();
+    updateSpinAvailability();
+  });
+
+  function reducedMotion(){
+    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  function spin(){
+    if(isSpinning || options.length < 2) return;
+    isSpinning = true;
+    updateSpinAvailability();
+    hint.textContent = "Spinning…";
+
+    var n = options.length;
+    var segAngleDeg = 360 / n;
+    var winnerIndex = Math.floor(Math.random() * n);
+
+    // center angle of winner segment, measured from top (0deg), clockwise
+    var centerFromTop = winnerIndex * segAngleDeg + segAngleDeg/2;
+
+    // we need rotation R such that (centerFromTop + R) mod 360 == 0  (i.e. lands at pointer/top)
+    var targetMod = ((360 - centerFromTop) % 360 + 360) % 360;
+
+    var extraSpins = reducedMotion() ? 2 : (5 + Math.floor(Math.random()*4)); // 5-8 full spins
+    var currentMod = ((currentRotation % 360) + 360) % 360;
+    var delta = ((targetMod - currentMod) % 360 + 360) % 360;
+
+    // small random jitter within the segment so it doesn't always land dead-center
+    var jitter = (Math.random() - 0.5) * (segAngleDeg * 0.5);
+
+    var finalRotation = currentRotation + delta + extraSpins*360 + jitter;
+    var duration = reducedMotion() ? 0.8 : (4.2 + Math.random()*1.2);
+
+    canvas.style.transition = "transform " + duration + "s cubic-bezier(0.11,0.68,0.1,1)";
+    // force reflow before setting new transform to guarantee transition applies
+    void canvas.offsetHeight;
+    canvas.style.transform = "rotate(" + finalRotation + "deg)";
+    currentRotation = finalRotation;
+
+    var handled = false;
+    function onDone(){
+      if(handled) return;
+      handled = true;
+      canvas.removeEventListener('transitionend', onDone);
+      isSpinning = false;
+      updateSpinAvailability();
+      showResult(options[winnerIndex]);
+    }
+    canvas.addEventListener('transitionend', onDone);
+    // fallback in case transitionend doesn't fire
+    setTimeout(onDone, duration*1000 + 400);
+  }
+
+  spinBtn.addEventListener('click', spin);
+
+  function showResult(winner){
+    modalResult.textContent = winner;
+    modalOverlay.classList.add('visible');
+    spinAgainBtn.focus();
+  }
+
+  function hideModal(){
+    modalOverlay.classList.remove('visible');
+  }
+
+  closeModalBtn.addEventListener('click', hideModal);
+  modalOverlay.addEventListener('click', function(e){
+    if(e.target === modalOverlay) hideModal();
+  });
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape' && modalOverlay.classList.contains('visible')) hideModal();
+  });
+
+  spinAgainBtn.addEventListener('click', function(){
+    hideModal();
+    setTimeout(spin, 250);
+  });
+
+  // Init
+  renderOptionList();
+  drawWheel();
+  updateSpinAvailability();
+
+  if(document.fonts && document.fonts.ready){
+    document.fonts.ready.then(function(){ drawWheel(); }).catch(function(){});
+  }
+
+})();
+</script>
+
+</body>
+</html>
